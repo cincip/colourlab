@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ColorLab — Perceptual Colour Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f10;
+  --surface: #18181b;
+  --surface2: #222226;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0ede8;
+  --text2: #9a9690;
+  --text3: #5a5754;
+  --accent: #c8b89a;
+  --accent2: #e8d5b8;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --mono: 'DM Mono', monospace;
+  --serif: 'Fraunces', Georgia, serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 28px 32px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.logo {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--accent2);
+  letter-spacing: -0.5px;
+}
+.logo span { color: var(--text3); font-style: normal; font-size: 13px; font-family: var(--mono); margin-left: 8px; }
+.header-nav { margin-left: auto; display: flex; gap: 8px; }
+.header-btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--text2);
+  border-radius: var(--radius-sm);
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.header-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+.app {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  grid-template-rows: auto 1fr;
+  height: calc(100vh - 73px);
+}
+
+.sidebar {
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sidebar-section {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.section-label {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 12px;
+}
+
+.swatch-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.swatch-row-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background .1s;
+  border: 1px solid transparent;
+}
+.swatch-row-item:hover { background: var(--surface2); }
+.swatch-row-item.active { background: var(--surface2); border-color: var(--border2); }
+.swatch-chip {
+  width: 36px; height: 36px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.swatch-info { flex: 1; min-width: 0; }
+.swatch-hex { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.swatch-vals { font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swatch-del {
+  background: none; border: none; color: var(--text3); cursor: pointer;
+  font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 4px;
+  opacity: 0; transition: opacity .1s;
+}
+.swatch-row-item:hover .swatch-del { opacity: 1; }
+.swatch-del:hover { color: #e88; background: rgba(255,80,80,.1); }
+
+.palette-actions { display: flex; gap: 6px; }
+.pal-btn {
+  flex: 1; padding: 7px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--text2); font-family: var(--mono); font-size: 11px;
+  cursor: pointer; transition: all .15s;
+}
+.pal-btn:hover { background: var(--surface2); color: var(--text); }
+
+.hex-row { display: flex; gap: 8px; align-items: center; }
+.hex-field {
+  flex: 1; background: var(--surface2); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 13px;
+  padding: 7px 10px; border-radius: var(--radius-sm); outline: none;
+  text-transform: uppercase;
+}
+.hex-field:focus { border-color: var(--accent); }
+.hex-preview { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border); flex-shrink: 0; }
+
+.gen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gen-btn {
+  padding: 8px 6px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border2); background: var(--surface);
+  color: var(--text2); font-family: var(--mono); font-size: 10px;
+  cursor: pointer; transition: all .15s; text-align: left; line-height: 1.4;
+}
+.gen-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+.gen-btn .gen-name { display: block; color: var(--text); font-size: 11px; margin-bottom: 2px; }
+.gen-steps { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.gen-steps label { font-size: 10px; color: var(--text3); }
+.steps-input {
+  width: 48px; background: var(--surface2); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 4px 6px; border-radius: var(--radius-sm); outline: none; text-align: center;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  overflow: hidden;
+}
+.editor-main {
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mode-tabs { display: flex; gap: 4px; }
+.mode-tab {
+  padding: 6px 14px; border-radius: 20px;
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--text2); font-family: var(--mono); font-size: 11px;
+  cursor: pointer; transition: all .15s;
+}
+.mode-tab.active {
+  background: var(--accent); color: #1a1510;
+  border-color: var(--accent); font-weight: 500;
+}
+
+.sliders-block { display: flex; flex-direction: column; gap: 14px; }
+.slider-item {}
+.slider-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.slider-name { color: var(--text2); font-size: 11px; }
+.slider-num { color: var(--text); font-size: 11px; font-family: var(--mono); }
+
+.range-track {
+  position: relative; height: 8px;
+  border-radius: 4px; cursor: pointer; overflow: visible;
+}
+.range-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; pointer-events: none; }
+input[type=range] {
+  position: absolute; left: 0; top: -4px; width: 100%;
+  -webkit-appearance: none; appearance: none;
+  background: transparent; cursor: pointer; height: 16px; margin: 0;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text); border: 2.5px solid var(--bg);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.15);
+  cursor: grab; transition: transform .1s;
+}
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor: grabbing; }
+input[type=range]::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text); border: 2.5px solid var(--bg); cursor: grab;
+}
+
+.preview-block {
+  display: flex; gap: 12px; align-items: stretch;
+}
+.preview-swatch {
+  flex: 1; min-height: 80px; border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,.05); transition: background .15s;
+  position: relative; overflow: hidden;
+}
+.preview-swatch::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.04) 0%, transparent 60%);
+}
+.preview-side { width: 120px; display: flex; flex-direction: column; gap: 6px; }
+.preview-vals {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 10px 12px;
+  font-size: 10px; line-height: 1.9; color: var(--text2); flex: 1;
+}
+.preview-vals b { color: var(--text3); font-weight: 400; }
+
+.copy-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+.copy-pill {
+  padding: 4px 10px; border-radius: 20px;
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--text3); font-family: var(--mono); font-size: 10px;
+  cursor: pointer; transition: all .15s;
+}
+.copy-pill:hover { color: var(--text); border-color: var(--text3); }
+.copy-pill.copied { background: var(--accent); color: #1a1510; border-color: var(--accent); }
+
+.wheel-panel {
+  border-left: 1px solid var(--border);
+  padding: 20px 18px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.wheel-wrap { position: relative; display: flex; justify-content: center; }
+#wheel { border-radius: 50%; display: block; cursor: crosshair; }
+#dot {
+  position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  border: 2.5px solid white; box-shadow: 0 0 0 1.5px rgba(0,0,0,.5);
+  pointer-events: none; transform: translate(-50%,-50%);
+}
+.l-block {}
+.l-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.l-label { color: var(--text3); font-size: 10px; }
+.l-num { color: var(--text2); font-size: 10px; font-family: var(--mono); }
+
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+  z-index: 100; align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: var(--radius); padding: 28px; width: 540px; max-width: 90vw;
+}
+.modal-title {
+  font-family: var(--serif); font-style: italic; font-size: 20px;
+  color: var(--accent2); margin-bottom: 16px; font-weight: 300;
+}
+.export-textarea {
+  width: 100%; height: 200px; background: var(--bg);
+  border: 1px solid var(--border2); color: var(--text);
+  font-family: var(--mono); font-size: 11px; padding: 12px;
+  border-radius: var(--radius-sm); resize: vertical; outline: none; line-height: 1.7;
+}
+.modal-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.modal-btn {
+  padding: 7px 16px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--text2); font-family: var(--mono); font-size: 11px; cursor: pointer;
+}
+.modal-btn.primary { background: var(--accent); color: #1a1510; border-color: var(--accent); font-weight: 500; }
+.modal-btn:hover { background: var(--surface2); }
+.modal-btn.primary:hover { background: var(--accent2); }
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--surface2); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 8px 18px; border-radius: 20px; opacity: 0;
+  transition: all .2s; pointer-events: none; z-index: 200;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ColorLab <span>perceptual colour editor</span></div>
+  <nav class="header-nav">
+    <button class="header-btn" id="export-btn">Export palette</button>
+    <button class="header-btn" id="import-btn">Import hex list</button>
+  </nav>
+</header>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="section-label">Palette</div>
+      <div class="swatch-grid" id="swatch-grid"></div>
+      <div class="palette-actions">
+        <button class="pal-btn" id="add-btn">+ Add colour</button>
+        <button class="pal-btn" id="clear-btn">Clear all</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Active colour</div>
+      <div class="hex-row">
+        <input class="hex-field" id="hex-in" type="text" value="#3B82F6" maxlength="7" spellcheck="false"/>
+        <div class="hex-preview" id="hex-preview"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="flex:1;overflow-y:auto">
+      <div class="section-label">Generate palette</div>
+      <div class="gen-grid" id="gen-grid">
+        <button class="gen-btn" data-gen="complementary">
+          <span class="gen-name">Complementary</span>opposite hues
+        </button>
+        <button class="gen-btn" data-gen="triadic">
+          <span class="gen-name">Triadic</span>120° apart
+        </button>
+        <button class="gen-btn" data-gen="analogous">
+          <span class="gen-name">Analogous</span>adjacent hues
+        </button>
+        <button class="gen-btn" data-gen="splitcomp">
+          <span class="gen-name">Split-comp</span>near opposite
+        </button>
+        <button class="gen-btn" data-gen="tetradic">
+          <span class="gen-name">Tetradic</span>90° intervals
+        </button>
+        <button class="gen-btn" data-gen="monochromatic">
+          <span class="gen-name">Monochromatic</span>chroma steps
+        </button>
+        <button class="gen-btn" data-gen="lightscale">
+          <span class="gen-name">Light scale</span>oklch L ramp
+        </button>
+        <button class="gen-btn" data-gen="chromascale">
+          <span class="gen-name">Chroma scale</span>oklch C ramp
+        </button>
+      </div>
+      <div class="gen-steps">
+        <label>Steps:</label>
+        <input class="steps-input" id="steps-in" type="number" value="5" min="2" max="12"/>
+      </div>
+    </div>
+  </aside>
+
+  <div class="editor">
+    <div class="editor-main">
+      <div class="preview-block">
+        <div class="preview-swatch" id="preview-swatch"></div>
+        <div class="preview-side">
+          <div class="preview-vals" id="preview-vals"></div>
+        </div>
+      </div>
+
+      <div class="mode-tabs" id="mode-tabs">
+        <button class="mode-tab active" data-mode="oklab">OkLab</button>
+        <button class="mode-tab" data-mode="hcl">OkLCH</button>
+        <button class="mode-tab" data-mode="hsl">HSL</button>
+        <button class="mode-tab" data-mode="rgb">RGB</button>
+      </div>
+
+      <div class="sliders-block" id="sliders"></div>
+
+      <div>
+        <div class="section-label" style="margin-bottom:8px">Copy as</div>
+        <div class="copy-strip" id="copy-strip">
+          <button class="copy-pill" data-fmt="hex">HEX</button>
+          <button class="copy-pill" data-fmt="rgb">rgb()</button>
+          <button class="copy-pill" data-fmt="hsl">hsl()</button>
+          <button class="copy-pill" data-fmt="oklab">oklab()</button>
+          <button class="copy-pill" data-fmt="oklch">oklch()</button>
+          <button class="copy-pill" data-fmt="css-var">CSS var</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wheel-panel">
+      <div class="section-label" id="wheel-label">OkLCH wheel</div>
+      <div class="wheel-wrap" id="wheel-wrap">
+        <canvas id="wheel" width="180" height="180"></canvas>
+        <div id="dot"></div>
+      </div>
+      <div class="l-block">
+        <div class="l-top">
+          <span class="l-label" id="l-label">Lightness</span>
+          <span class="l-num" id="l-num">0.500</span>
+        </div>
+        <div class="range-track" style="background: linear-gradient(to right, #000, #fff)">
+          <input type="range" id="l-slider" min="0" max="100" value="50" step="1">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Export palette</div>
+    <textarea class="export-textarea" id="export-ta" readonly></textarea>
+    <div class="modal-actions">
+      <button class="modal-btn" id="modal-close">Close</button>
+      <button class="modal-btn primary" id="modal-copy">Copy to clipboard</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="import-modal">
+  <div class="modal">
+    <div class="modal-title">Import hex list</div>
+    <textarea class="export-textarea" id="import-ta" placeholder="Paste hex codes, one per line:&#10;#3B82F6&#10;#10B981&#10;#F59E0B"></textarea>
+    <div class="modal-actions">
+      <button class="modal-btn" id="import-close">Cancel</button>
+      <button class="modal-btn primary" id="import-go">Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+function hexToRgb(h) {
+  h = h.replace('#','');
+  if (h.length === 3) h = h.split('').map(c=>c+c).join('');
+  const n = parseInt(h,16);
+  return [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
+}
+function rgbToHex(r,g,b) {
+  return '#' + [r,g,b].map(v => Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0')).join('');
+}
+
+function lin(c) { return c <= .04045 ? c/12.92 : Math.pow((c+.055)/1.055, 2.4); }
+function delin(c) { return c <= .0031308 ? c*12.92 : 1.055*Math.pow(c,1/2.4)-.055; }
+
+function rgbToOklab(r,g,b) {
+  r=lin(r); g=lin(g); b=lin(b);
+  const l = Math.cbrt(.4122214708*r + .5363325363*g + .0514459929*b);
+  const m = Math.cbrt(.2119034982*r + .6806995451*g + .1073969566*b);
+  const s = Math.cbrt(.0883024619*r + .2817188376*g + .6299787005*b);
+  return [
+    .2104542553*l + .7936177850*m - .0040720468*s,
+    1.9779984951*l - 2.4285922050*m + .4505937099*s,
+    .0259040371*l + .7827717662*m - .8086757660*s
+  ];
+}
+function oklabToRgb(L,a,b) {
+  let l = L + .3963377774*a + .2158037573*b;
+  let m = L - .1055613458*a - .0638541728*b;
+  let s = L - .0894841775*a - 1.2914855480*b;
+  l=l*l*l; m=m*m*m; s=s*s*s;
+  return [
+    delin(clamp(+4.0767416621*l -3.3077115913*m +.2309699292*s, 0, 1)),
+    delin(clamp(-1.2684380046*l +2.6097574011*m -.3413193965*s, 0, 1)),
+    delin(clamp(-0.0041960863*l -0.7034186147*m +1.7076147010*s, 0, 1))
+  ];
+}
+function oklabToOklch(L,a,b) {
+  return [L, Math.sqrt(a*a+b*b), (Math.atan2(b,a)*180/Math.PI+360)%360];
+}
+function oklchToOklab(L,C,H) {
+  const r = H*Math.PI/180;
+  return [L, C*Math.cos(r), C*Math.sin(r)];
+}
+function rgbToOklch(r,g,b) { return oklabToOklch(...rgbToOklab(r,g,b)); }
+function oklchToRgb(L,C,H) { return oklabToRgb(...oklchToOklab(L,C,H)); }
+
+function rgbToHsl(r,g,b) {
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+  let h=0, s=0, l=(max+min)/2;
+  if (d > 0) {
+    s = d/(1-Math.abs(2*l-1));
+    if (max===r) h=((g-b)/d+6)%6;
+    else if (max===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60;
+  }
+  return [h,s,l];
+}
+function hslToRgb(h,s,l) {
+  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}
+  else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+  return [r+m,g+m,b+m];
+}
+
+let palette = ['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6'];
+let active = 0;
+let mode = 'oklab';
+let wheelL = 0.6;
+let dragging = false;
+
+const swatchGrid   = document.getElementById('swatch-grid');
+const hexIn        = document.getElementById('hex-in');
+const hexPreview   = document.getElementById('hex-preview');
+const slidersEl    = document.getElementById('sliders');
+const previewSwatch= document.getElementById('preview-swatch');
+const previewVals  = document.getElementById('preview-vals');
+const wheelCanvas  = document.getElementById('wheel');
+const wheelDot     = document.getElementById('dot');
+const wheelWrap    = document.getElementById('wheel-wrap');
+const lSlider      = document.getElementById('l-slider');
+const lNum         = document.getElementById('l-num');
+const lLabel       = document.getElementById('l-label');
+const wheelLabel   = document.getElementById('wheel-label');
+const toast        = document.getElementById('toast');
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function renderSwatches() {
+  swatchGrid.innerHTML = '';
+  palette.forEach((c,i) => {
+    const row = document.createElement('div');
+    row.className = 'swatch-row-item' + (i===active?' active':'');
+    const [r,g,b] = hexToRgb(c);
+    const [L,C,H] = rgbToOklch(r,g,b);
+    row.innerHTML = `
+      <div class="swatch-chip" style="background:${c}"></div>
+      <div class="swatch-info">
+        <div class="swatch-hex">${c.toUpperCase()}</div>
+        <div class="swatch-vals">oklch(${L.toFixed(2)} ${C.toFixed(3)} ${H.toFixed(0)}°)</div>
+      </div>
+      <button class="swatch-del" data-i="${i}" title="Remove">×</button>
+    `;
+    row.addEventListener('click', e => {
+      if (e.target.classList.contains('swatch-del')) return;
+      active = i;
+      hexIn.value = palette[i].toUpperCase();
+      renderAll();
+    });
+    row.querySelector('.swatch-del').addEventListener('click', () => {
+      if (palette.length < 2) return;
+      palette.splice(i,1);
+      active = Math.min(active, palette.length-1);
+      hexIn.value = palette[active].toUpperCase();
+      renderAll();
+    });
+    swatchGrid.appendChild(row);
+  });
+}
+
+const sliderDefs = {
+  oklab: [
+    {key:'L', label:'L — lightness', min:0, max:1, step:.001, fmt:v=>v.toFixed(3)},
+    {key:'a', label:'a — green ↔ red', min:-.5, max:.5, step:.001, fmt:v=>v.toFixed(3)},
+    {key:'b', label:'b — blue ↔ yellow', min:-.5, max:.5, step:.001, fmt:v=>v.toFixed(3)},
+  ],
+  hcl: [
+    {key:'H', label:'H — hue', min:0, max:360, step:.1, fmt:v=>v.toFixed(1)+'°'},
+    {key:'C', label:'C — chroma', min:0, max:.45, step:.001, fmt:v=>v.toFixed(3)},
+    {key:'L', label:'L — lightness', min:0, max:1, step:.001, fmt:v=>v.toFixed(3)},
+  ],
+  hsl: [
+    {key:'H', label:'H — hue', min:0, max:360, step:.1, fmt:v=>v.toFixed(1)+'°'},
+    {key:'S', label:'S — saturation', min:0, max:1, step:.001, fmt:v=>(v*100).toFixed(1)+'%'},
+    {key:'L', label:'L — lightness', min:0, max:1, step:.001, fmt:v=>(v*100).toFixed(1)+'%'},
+  ],
+  rgb: [
+    {key:'R', label:'R — red', min:0, max:255, step:1, fmt:v=>Math.round(v)},
+    {key:'G', label:'G — green', min:0, max:255, step:1, fmt:v=>Math.round(v)},
+    {key:'B', label:'B — blue', min:0, max:255, step:1, fmt:v=>Math.round(v)},
+  ]
+};
+
+const trackGradients = {
+  oklab: {
+    L: (comps) => `linear-gradient(to right, ${oklabToRgb(0,comps.a,comps.b).map(v=>Math.round(clamp(v,0,1)*255)).join(',') |0}, #fff)`,
+    a: () => 'linear-gradient(to right, #00c873, #888, #e83030)',
+    b: () => 'linear-gradient(to right, #5090ff, #888, #e8c030)',
+  },
+  hcl: {
+    H: () => 'linear-gradient(to right, oklch(0.6 0.2 0deg), oklch(0.6 0.2 60deg), oklch(0.6 0.2 120deg), oklch(0.6 0.2 180deg), oklch(0.6 0.2 240deg), oklch(0.6 0.2 300deg), oklch(0.6 0.2 360deg))',
+    C: (comps) => `linear-gradient(to right, oklch(${comps.L} 0 ${comps.H}deg), oklch(${comps.L} 0.4 ${comps.H}deg))`,
+    L: (comps) => `linear-gradient(to right, oklch(0 ${comps.C} ${comps.H}deg), oklch(1 ${comps.C} ${comps.H}deg))`,
+  },
+  hsl: {
+    H: () => 'linear-gradient(to right, hsl(0,80%,55%), hsl(60,80%,55%), hsl(120,80%,55%), hsl(180,80%,55%), hsl(240,80%,55%), hsl(300,80%,55%), hsl(360,80%,55%))',
+    S: (comps) => `linear-gradient(to right, hsl(${comps.H},0%,${(comps.L*100).toFixed(0)}%), hsl(${comps.H},100%,${(comps.L*100).toFixed(0)}%))`,
+    L: (comps) => `linear-gradient(to right, hsl(${comps.H},${(comps.S*100).toFixed(0)}%,0%), hsl(${comps.H},${(comps.S*100).toFixed(0)}%,50%), hsl(${comps.H},${(comps.S*100).toFixed(0)}%,100%))`,
+  },
+  rgb: {
+    R: (c) => `linear-gradient(to right, rgb(0,${Math.round(c.G)},${Math.round(c.B)}), rgb(255,${Math.round(c.G)},${Math.round(c.B)}))`,
+    G: (c) => `linear-gradient(to right, rgb(${Math.round(c.R)},0,${Math.round(c.B)}), rgb(${Math.round(c.R)},255,${Math.round(c.B)}))`,
+    B: (c) => `linear-gradient(to right, rgb(${Math.round(c.R)},${Math.round(c.G)},0), rgb(${Math.round(c.R)},${Math.round(c.G)},255))`,
+  }
+};
+
+function getComps(rgb, m) {
+  const [r,g,b] = rgb;
+  if (m==='oklab') { const [L,a,bk]=rgbToOklab(r,g,b); return {L,a,b:bk}; }
+  if (m==='hcl')   { const [L,C,H]=rgbToOklch(r,g,b); return {H,C,L}; }
+  if (m==='hsl')   { const [H,S,L]=rgbToHsl(r,g,b); return {H,S,L}; }
+  return {R:r*255, G:g*255, B:b*255};
+}
+
+function applyComps(cur, m) {
+  let rgb;
+  if (m==='oklab') rgb = oklabToRgb(cur.L, cur.a, cur.b);
+  else if (m==='hcl') rgb = oklchToRgb(cur.L, cur.C, cur.H);
+  else if (m==='hsl') rgb = hslToRgb(cur.H, cur.S, cur.L);
+  else rgb = [cur.R/255, cur.G/255, cur.B/255];
+  return rgb.map(v => clamp(v,0,1));
+}
+
+function buildSliders() {
+  slidersEl.innerHTML = '';
+  const rgb = hexToRgb(palette[active]);
+  const comps = getComps(rgb, mode);
+  sliderDefs[mode].forEach(d => {
+    const val = comps[d.key] ?? 0;
+    const div = document.createElement('div');
+    div.className = 'slider-item';
+    const grad = (trackGradients[mode]?.[d.key]?.(comps)) || 'linear-gradient(to right, #333, #fff)';
+    div.innerHTML = `
+      <div class="slider-top">
+        <span class="slider-name">${d.label}</span>
+        <span class="slider-num" id="sv-${d.key}">${d.fmt(val)}</span>
+      </div>
+      <div class="range-track" style="background:${grad}">
+        <input type="range" id="s-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${val}">
+      </div>
+    `;
+    slidersEl.appendChild(div);
+    div.querySelector('input').addEventListener('input', e => {
+      const cur = getComps(hexToRgb(palette[active]), mode);
+      cur[d.key] = parseFloat(e.target.value);
+      palette[active] = rgbToHex(...applyComps(cur, mode));
+      hexIn.value = palette[active].toUpperCase();
+      renderAll(true);
+    });
+  });
+}
+
+function updateSliders() {
+  const rgb = hexToRgb(palette[active]);
+  const comps = getComps(rgb, mode);
+  sliderDefs[mode].forEach(d => {
+    const inp = document.getElementById(`s-${d.key}`);
+    const lbl = document.getElementById(`sv-${d.key}`);
+    if (inp && lbl) { inp.value = comps[d.key]??0; lbl.textContent = d.fmt(comps[d.key]??0); }
+  });
+}
+
+function updatePreview() {
+  const c = palette[active];
+  const [r,g,b] = hexToRgb(c);
+  const [L,a,bk] = rgbToOklab(r,g,b);
+  const [Lc,C,H] = oklabToOklch(L,a,bk);
+  const [Hh,S,Lh] = rgbToHsl(r,g,b);
+  previewSwatch.style.background = c;
+  hexPreview.style.background = c;
+  previewVals.innerHTML =
+    `<b>hex</b>  ${c.toUpperCase()}\n` +
+    `<b>oklab</b>  ${L.toFixed(3)} ${a.toFixed(3)} ${bk.toFixed(3)}\n` +
+    `<b>oklch</b>  ${Lc.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)}°\n` +
+    `<b>hsl</b>  ${Math.round(Hh)}° ${(S*100).toFixed(1)}% ${(Lh*100).toFixed(1)}%\n` +
+    `<b>rgb</b>  ${Math.round(r*255)} ${Math.round(g*255)} ${Math.round(b*255)}`;
+}
+
+function drawWheel(L) {
+  const ctx = wheelCanvas.getContext('2d');
+  const W = 180, cx = 90, cy = 90, R = 90;
+  const img = ctx.createImageData(W,W);
+  const isPerceptual = (mode==='oklab'||mode==='hcl');
+  for (let y=0;y<W;y++) for (let x=0;x<W;x++) {
+    const dx=(x-cx)/R, dy=(y-cy)/R;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    if (dist > 1) { img.data[(y*W+x)*4+3]=0; continue; }
+    const angle = Math.atan2(dy,dx);
+    let rgb;
+    if (isPerceptual) {
+      const C = dist*.4;
+      rgb = oklabToRgb(L, Math.cos(angle)*C, Math.sin(angle)*C).map(v=>clamp(v,0,1));
+    } else {
+      const Hd = (angle*180/Math.PI+360)%360;
+      rgb = hslToRgb(Hd, dist, L).map(v=>clamp(v,0,1));
+    }
+    const idx=(y*W+x)*4;
+    img.data[idx]=Math.round(rgb[0]*255);
+    img.data[idx+1]=Math.round(rgb[1]*255);
+    img.data[idx+2]=Math.round(rgb[2]*255);
+    img.data[idx+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function getDotXY() {
+  const [r,g,b] = hexToRgb(palette[active]);
+  const cx=90, cy=90, R=90;
+  const isPerceptual = (mode==='oklab'||mode==='hcl');
+  if (isPerceptual) {
+    const [L,a,bk] = rgbToOklab(r,g,b);
+    const C = Math.sqrt(a*a+bk*bk), angle=Math.atan2(bk,a);
+    return [cx+Math.cos(angle)*(C/.4)*R, cy+Math.sin(angle)*(C/.4)*R];
+  } else {
+    const [H,S] = rgbToHsl(r,g,b);
+    const angle = H*Math.PI/180;
+    return [cx+Math.cos(angle)*S*R, cy+Math.sin(angle)*S*R];
+  }
+}
+
+function positionDot() {
+  const [x,y] = getDotXY();
+  const rect = wheelCanvas.getBoundingClientRect();
+  const wr = wheelWrap.getBoundingClientRect();
+  wheelDot.style.left = (rect.left-wr.left+x)+'px';
+  wheelDot.style.top  = (rect.top -wr.top +y)+'px';
+  wheelDot.style.background = palette[active];
+}
+
+function pickFromWheel(ex,ey) {
+  const rect = wheelCanvas.getBoundingClientRect();
+  const cx=90, cy=90, R=90;
+  const x = (ex-rect.left)/rect.width*180;
+  const y = (ey-rect.top)/rect.height*180;
+  const dx=(x-cx)/R, dy=(y-cy)/R;
+  const dist = Math.min(1,Math.sqrt(dx*dx+dy*dy));
+  const angle = Math.atan2(dy,dx);
+  let rgb;
+  if (mode==='oklab'||mode==='hcl') {
+    rgb = oklabToRgb(wheelL, Math.cos(angle)*dist*.4, Math.sin(angle)*dist*.4).map(v=>clamp(v,0,1));
+  } else {
+    rgb = hslToRgb((angle*180/Math.PI+360)%360, dist, wheelL).map(v=>clamp(v,0,1));
+  }
+  palette[active] = rgbToHex(...rgb);
+  hexIn.value = palette[active].toUpperCase();
+  renderAll(true);
+}
+
+wheelCanvas.addEventListener('mousedown', e => { dragging=true; pickFromWheel(e.clientX,e.clientY); });
+window.addEventListener('mousemove', e => { if(dragging) pickFromWheel(e.clientX,e.clientY); });
+window.addEventListener('mouseup', () => dragging=false);
+wheelCanvas.addEventListener('touchstart', e => { e.preventDefault(); dragging=true; pickFromWheel(e.touches[0].clientX,e.touches[0].clientY); }, {passive:false});
+window.addEventListener('touchmove', e => { if(dragging){e.preventDefault(); pickFromWheel(e.touches[0].clientX,e.touches[0].clientY);} }, {passive:false});
+window.addEventListener('touchend', () => dragging=false);
+
+function syncLSlider() {
+  const [r,g,b] = hexToRgb(palette[active]);
+  const isPerceptual = (mode==='oklab'||mode==='hcl');
+  if (isPerceptual) {
+    const [L] = rgbToOklab(r,g,b);
+    wheelL = L; lSlider.value = Math.round(L*100); lNum.textContent = L.toFixed(3);
+    lLabel.textContent='Lightness (perceptual)'; wheelLabel.textContent='OkLCH wheel';
+  } else {
+    const [,S,L] = rgbToHsl(r,g,b);
+    wheelL = L; lSlider.value = Math.round(L*100); lNum.textContent = (L*100).toFixed(1)+'%';
+    lLabel.textContent='Lightness'; wheelLabel.textContent='HSL wheel';
+  }
+}
+
+lSlider.addEventListener('input', () => {
+  const v = parseInt(lSlider.value)/100;
+  wheelL = v;
+  const isPerceptual = (mode==='oklab'||mode==='hcl');
+  lNum.textContent = isPerceptual ? v.toFixed(3) : (v*100).toFixed(1)+'%';
+  const [r,g,b] = hexToRgb(palette[active]);
+  let rgb;
+  if (mode==='oklab')    { const[L,a,bk]=rgbToOklab(r,g,b); rgb=oklabToRgb(v,a,bk); }
+  else if (mode==='hcl') { const[L,C,H]=rgbToOklch(r,g,b); rgb=oklchToRgb(v,C,H); }
+  else                   { const[H,S]=rgbToHsl(r,g,b); rgb=hslToRgb(H,S,v); }
+  palette[active] = rgbToHex(...rgb.map(v=>clamp(v,0,1)));
+  hexIn.value = palette[active].toUpperCase();
+  drawWheel(wheelL);
+  renderAll(true);
+});
+
+function generatePalette(type) {
+  const steps = parseInt(document.getElementById('steps-in').value) || 5;
+  const [r,g,b] = hexToRgb(palette[active]);
+  const [L,C,H] = rgbToOklch(r,g,b);
+  let colours = [];
+
+  function addOklch(Lv,Cv,Hv) {
+    const rgb = oklchToRgb(clamp(Lv,0,1), clamp(Cv,0,.45), ((Hv%360)+360)%360);
+    colours.push(rgbToHex(...rgb.map(v=>clamp(v,0,1))));
+  }
+
+  switch(type) {
+    case 'complementary':
+      colours = [palette[active]];
+      addOklch(L,C,H+180);
+      break;
+    case 'triadic':
+      colours = [palette[active]];
+      addOklch(L,C,H+120); addOklch(L,C,H+240);
+      break;
+    case 'analogous':
+      for (let i=0;i<steps;i++) addOklch(L,C,H+(i-(steps-1)/2)*30);
+      break;
+    case 'splitcomp':
+      colours = [palette[active]];
+      addOklch(L,C,H+150); addOklch(L,C,H+210);
+      break;
+    case 'tetradic':
+      colours = [palette[active]];
+      addOklch(L,C,H+90); addOklch(L,C,H+180); addOklch(L,C,H+270);
+      break;
+    case 'monochromatic':
+      for (let i=0;i<steps;i++) addOklch(L,C*(0.3+(i/steps)*0.7),H);
+      break;
+    case 'lightscale':
+      for (let i=0;i<steps;i++) addOklch(0.15+(i/(steps-1))*0.75,C,H);
+      break;
+    case 'chromascale':
+      for (let i=0;i<steps;i++) addOklch(L, (i/(steps-1))*0.35, H);
+      break;
+  }
+
+  palette = colours;
+  active = 0;
+  hexIn.value = palette[0].toUpperCase();
+  renderAll();
+  showToast(`Generated ${colours.length} colours`);
+}
+
+document.getElementById('gen-grid').addEventListener('click', e => {
+  const btn = e.target.closest('.gen-btn');
+  if (btn) generatePalette(btn.dataset.gen);
+});
+
+hexIn.addEventListener('input', () => {
+  let v = hexIn.value.trim();
+  if (!v.startsWith('#')) v = '#'+v;
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    palette[active] = v;
+    renderAll();
+  }
+});
+
+document.getElementById('copy-strip').addEventListener('click', e => {
+  const btn = e.target.closest('.copy-pill');
+  if (!btn) return;
+  const fmt = btn.dataset.fmt;
+  const [r,g,b] = hexToRgb(palette[active]);
+  const [L,a,bk] = rgbToOklab(r,g,b);
+  const [Lc,C,H] = oklabToOklch(L,a,bk);
+  const [Hh,S,Lh] = rgbToHsl(r,g,b);
+  let text = '';
+  if (fmt==='hex') text = palette[active].toUpperCase();
+  else if (fmt==='rgb') text=`rgb(${Math.round(r*255)} ${Math.round(g*255)} ${Math.round(b*255)})`;
+  else if (fmt==='hsl') text=`hsl(${Math.round(Hh)}deg ${(S*100).toFixed(1)}% ${(Lh*100).toFixed(1)}%)`;
+  else if (fmt==='oklab') text=`oklab(${L.toFixed(3)} ${a.toFixed(3)} ${bk.toFixed(3)})`;
+  else if (fmt==='oklch') text=`oklch(${Lc.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)}deg)`;
+  else if (fmt==='css-var') text=`--color: ${palette[active].toUpperCase()};`;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('copied');
+    setTimeout(()=>btn.classList.remove('copied'), 1200);
+    showToast('Copied: '+text);
+  });
+});
+
+document.getElementById('add-btn').addEventListener('click', () => {
+  const [r,g,b] = hexToRgb(palette[active]);
+  const [L,C,H] = rgbToOklch(r,g,b);
+  const rgb = oklchToRgb(L, C, H+30);
+  const newCol = rgbToHex(...rgb.map(v=>clamp(v,0,1)));
+  palette.push(newCol);
+  active = palette.length-1;
+  hexIn.value = newCol.toUpperCase();
+  renderAll();
+});
+document.getElementById('clear-btn').addEventListener('click', () => {
+  palette = ['#888888']; active = 0;
+  hexIn.value = '#888888'; renderAll();
+});
+
+document.getElementById('mode-tabs').addEventListener('click', e => {
+  const tab = e.target.closest('.mode-tab');
+  if (!tab) return;
+  mode = tab.dataset.mode;
+  document.querySelectorAll('.mode-tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  renderAll();
+});
+
+document.getElementById('export-btn').addEventListener('click', () => {
+  const lines = palette.map((hex,i) => {
+    const [r,g,b] = hexToRgb(hex);
+    const [L,a,bk] = rgbToOklab(r,g,b);
+    const [Lc,C,H] = oklabToOklch(L,a,bk);
+    const [Hh,S,Lh] = rgbToHsl(r,g,b);
+    return [
+      `/* colour-${i+1}: ${hex.toUpperCase()} */`,
+      `--color-${i+1}: ${hex.toUpperCase()};`,
+      `--color-${i+1}-oklab: oklab(${L.toFixed(3)} ${a.toFixed(3)} ${bk.toFixed(3)});`,
+      `--color-${i+1}-oklch: oklch(${Lc.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)}deg);`,
+      `--color-${i+1}-hsl: hsl(${Math.round(Hh)}deg ${(S*100).toFixed(1)}% ${(Lh*100).toFixed(1)}%);`,
+    ].join('\n');
+  });
+  document.getElementById('export-ta').value = ':root {\n' + lines.join('\n\n') + '\n}';
+  document.getElementById('modal').classList.add('open');
+});
+document.getElementById('modal-close').addEventListener('click', () => document.getElementById('modal').classList.remove('open'));
+document.getElementById('modal-copy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('export-ta').value).then(() => showToast('Copied to clipboard'));
+});
+
+document.getElementById('import-btn').addEventListener('click', () => {
+  document.getElementById('import-ta').value='';
+  document.getElementById('import-modal').classList.add('open');
+});
+document.getElementById('import-close').addEventListener('click', () => document.getElementById('import-modal').classList.remove('open'));
+document.getElementById('import-go').addEventListener('click', () => {
+  const lines = document.getElementById('import-ta').value.split('\n');
+  const cols = lines.map(l => {
+    const m = l.match(/#[0-9a-fA-F]{6}/i);
+    return m ? m[0].toLowerCase() : null;
+  }).filter(Boolean);
+  if (cols.length > 0) {
+    palette = cols; active = 0; hexIn.value = cols[0].toUpperCase();
+    renderAll(); showToast(`Imported ${cols.length} colours`);
+    document.getElementById('import-modal').classList.remove('open');
+  } else {
+    showToast('No valid hex codes found');
+  }
+});
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); });
+});
+
+function renderAll(skipBuildSliders=false) {
+  renderSwatches();
+  updatePreview();
+  if (!skipBuildSliders) buildSliders(); else updateSliders();
+  syncLSlider();
+  drawWheel(wheelL);
+  positionDot();
+}
+
+renderAll();
+</script>
+</body>
+</html>
